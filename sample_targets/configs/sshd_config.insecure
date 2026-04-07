@@ -1,0 +1,20 @@
+# Intentionally insecure sshd_config for StackGuard demo
+Port 22
+Protocol 2
+
+# BAD: Root login permitted
+PermitRootLogin yes
+
+# BAD: Password auth enabled (brute-force risk)
+PasswordAuthentication yes
+
+# BAD: Empty passwords allowed
+PermitEmptyPasswords yes
+
+# BAD: X11 forwarding enabled
+X11Forwarding yes
+
+UsePAM yes
+PrintMotd no
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/openssh/sftp-server

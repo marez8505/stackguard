@@ -1,0 +1,23 @@
+# Intentionally insecure Dockerfile for StackGuard demo
+# DO NOT use this in production
+
+FROM python:latest
+
+# BAD: No USER instruction (runs as root)
+# BAD: Using :latest tag (unpinned version)
+
+WORKDIR /app
+
+# BAD: Copying .env file into image
+COPY .env /app/.env
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+# BAD: Downloading and running script without verification
+ADD https://raw.githubusercontent.com/example/setup.sh /tmp/setup.sh
+RUN bash /tmp/setup.sh
+
+COPY . .
+
+EXPOSE 8080
+CMD ["python", "app.py"]

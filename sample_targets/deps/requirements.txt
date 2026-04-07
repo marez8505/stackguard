@@ -1,0 +1,11 @@
+# Sample requirements.txt with intentionally outdated/vulnerable packages
+# StackGuard will check these against OSV.dev
+
+flask==0.12.2
+requests==2.18.0
+django==2.0.0
+pyyaml==3.13
+pillow==6.2.0
+cryptography==2.6.1
+urllib3==1.24.1
+setuptools==45.0.0

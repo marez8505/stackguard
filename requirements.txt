@@ -1,0 +1,10 @@
+# StackGuard — Personal CNAPP Security Scanner
+# No external dependencies required for core functionality!
+# All scanning uses Python standard library + built-in regex.
+#
+# Optional: install these for extended features
+# requests>=2.31.0        # Alternative HTTP client for OSV.dev
+# rich>=13.0.0            # Enhanced terminal output (optional)
+#
+# Development / Testing only:
+pytest>=7.4.0

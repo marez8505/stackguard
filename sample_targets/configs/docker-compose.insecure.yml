@@ -1,0 +1,19 @@
+# Intentionally insecure docker-compose for StackGuard demo
+version: '3.8'
+services:
+  app:
+    image: myapp:latest
+    # BAD: privileged mode — full host access
+    privileged: true
+    # BAD: Docker socket mounted — container escape risk
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+    # BAD: Host network mode — bypasses network isolation
+    network_mode: host
+    environment:
+      - DATABASE_URL=postgresql://admin:password@db:5432/mydb
+  db:
+    image: postgres:latest
+    environment:
+      POSTGRES_PASSWORD: mysecretpassword
