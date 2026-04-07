@@ -7,11 +7,12 @@ Personal CNAPP Security Scanner — Inspired by Wiz
 StackGuard mirrors the three core pillars of the Wiz platform:
 
   ┌─────────────────────────────────────────────────────────────────┐
-  │  Wiz Code      →  CodeScanner      (secrets + SAST)            │
-  │  Wiz Cloud     →  ConfigScanner    (misconfigurations/CSPM)    │
-  │  Wiz Defend    →  FilesystemScanner (host security posture)    │
-  │  + SCA         →  DependencyScanner (CVE checking via OSV.dev) │
-  │  + Security Graph → Correlates findings into attack chains     │
+  │  Wiz Code      →  CodeScanner        (secrets + SAST)          │
+  │  Wiz Cloud     →  ConfigScanner      (misconfigurations/CSPM)  │
+  │  Wiz Defend    →  FilesystemScanner  (host security posture)   │
+  │  + SCA         →  DependencyScanner  (CVE checking via OSV.dev)│
+  │  + NPM         →  NpmMalwareScanner  (malware/supply-chain)    │
+  │  + Graph       →  SecurityGraph      (attack chain correlation)│
   └─────────────────────────────────────────────────────────────────┘
 
 Usage Examples:
@@ -41,15 +42,16 @@ from scanners.code_scanner import CodeScanner
 from scanners.config_scanner import ConfigScanner
 from scanners.dependency_scanner import DependencyScanner
 from scanners.filesystem_scanner import FilesystemScanner
+from scanners.npm_malware_scanner import NpmMalwareScanner
 from graph.security_graph import SecurityGraph
 from reporters.html_reporter import HTMLReporter
 from reporters.json_reporter import write_json, print_terminal_summary
 
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 BANNER = f"""
 ╔══════════════════════════════════════════════════════════════╗
-║  StackGuard v{VERSION} — Personal CNAPP Security Scanner        ║
+║  StackGuard v{VERSION} — Personal CNAPP Security Scanner      ║
 ║  Inspired by Wiz (wiz.io)  |  github.com/marez8505           ║
 ╚══════════════════════════════════════════════════════════════╝
 """
@@ -80,15 +82,27 @@ def parse_args():
     )
     parser.add_argument(
         "--only",
-        choices=["code", "config", "deps", "fs"],
+        choices=["code", "config", "deps", "fs", "npm"],
         default=None,
-        help="Run only one scanner: code, config, deps, or fs (filesystem).",
+        help="Run only one scanner: code, config, deps, fs (filesystem), or npm.",
     )
     parser.add_argument(
         "--skip-deps",
         action="store_true",
         default=False,
         help="Skip dependency CVE scanning (useful offline or for speed).",
+    )
+    parser.add_argument(
+        "--skip-npm",
+        action="store_true",
+        default=False,
+        help="Skip NPM malware and supply-chain scanning.",
+    )
+    parser.add_argument(
+        "--no-npm-registry",
+        action="store_true",
+        default=False,
+        help="Skip npm registry metadata checks (faster, works offline).",
     )
     parser.add_argument(
         "--scan-fs",
@@ -150,10 +164,11 @@ def run_scanners(args) -> list:
     run_config = run_all or args.only == "config"
     run_deps = (run_all or args.only == "deps") and not args.skip_deps
     run_fs = args.scan_fs or args.only == "fs"
+    run_npm = (run_all or args.only == "npm") and not args.skip_npm
 
     # ── 1. Code Scanner (Wiz Code equivalent) ────────────────────────────
     if run_code:
-        print("  [1/4] Running Code Scanner (secrets + SAST)...", end=" ", flush=True)
+        print("  [1/5] Running Code Scanner (secrets + SAST)...", end=" ", flush=True)
         scanner = CodeScanner(target, skip_tests=args.skip_tests)
         findings = scanner.scan()
         all_findings.extend(findings)
@@ -165,7 +180,7 @@ def run_scanners(args) -> list:
 
     # ── 2. Config Scanner (Wiz Cloud CSPM equivalent) ────────────────────
     if run_config:
-        print("  [2/4] Running Config Scanner (CSPM / misconfigurations)...", end=" ", flush=True)
+        print("  [2/5] Running Config Scanner (CSPM / misconfigurations)...", end=" ", flush=True)
         scanner = ConfigScanner(target)
         findings = scanner.scan()
         all_findings.extend(findings)
@@ -177,7 +192,7 @@ def run_scanners(args) -> list:
 
     # ── 3. Dependency Scanner (SCA / CVE checking) ────────────────────────
     if run_deps:
-        print("  [3/4] Running Dependency Scanner (CVE check via OSV.dev)...", end=" ", flush=True)
+        print("  [3/5] Running Dependency Scanner (CVE check via OSV.dev)...", end=" ", flush=True)
         scanner = DependencyScanner(target)
         findings = scanner.scan()
         all_findings.extend(findings)
@@ -190,11 +205,29 @@ def run_scanners(args) -> list:
         pass  # Already skipped by --skip-deps
     else:
         if args.skip_deps:
-            print("  [3/4] Dependency Scanner SKIPPED (--skip-deps)")
+            print("  [3/5] Dependency Scanner SKIPPED (--skip-deps)")
 
-    # ── 4. Filesystem Scanner (Wiz Defend equivalent) ─────────────────────
+    # ── 4. NPM Malware & Supply-Chain Scanner ─────────────────────────────
+    if run_npm:
+        print("  [4/5] Running NPM Malware Scanner (supply-chain / malware)...", end=" ", flush=True)
+        check_registry = not args.no_npm_registry
+        scanner = NpmMalwareScanner(target, check_registry=check_registry)
+        findings = scanner.scan()
+        all_findings.extend(findings)
+        stats = scanner.stats
+        print(
+            f"✓  {stats['packages_checked']} packages  "
+            f"| C:{stats['critical']} H:{stats['high']} M:{stats['medium']} L:{stats['low']}"
+        )
+    else:
+        if args.skip_npm:
+            print("  [4/5] NPM Malware Scanner SKIPPED (--skip-npm)")
+        elif args.only not in ("code", "config", "deps", "fs"):
+            print("  [4/5] NPM Malware Scanner SKIPPED (no package.json found or --skip-npm)")
+
+    # ── 5. Filesystem Scanner (Wiz Defend equivalent) ─────────────────────
     if run_fs:
-        print("  [4/4] Running Filesystem Scanner (host security posture)...", end=" ", flush=True)
+        print("  [5/5] Running Filesystem Scanner (host security posture)...", end=" ", flush=True)
         scanner = FilesystemScanner(
             target_paths=[target],
             scan_suid=True,
@@ -208,7 +241,7 @@ def run_scanners(args) -> list:
             f"| C:{stats['critical']} H:{stats['high']} M:{stats['medium']} L:{stats['low']}"
         )
     elif not run_fs and args.only != "fs":
-        print("  [4/4] Filesystem Scanner SKIPPED (use --scan-fs to enable)")
+        print("  [5/5] Filesystem Scanner SKIPPED (use --scan-fs to enable)")
 
     return all_findings
 
