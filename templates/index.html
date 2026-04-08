@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none';">
+  <title>StackGuard — Security Scanner</title>
+  <link rel="stylesheet" href="/static/css/sg.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">Stack<span>Guard</span></div>
+    <span class="version-tag">v1.1.0</span>
+  </div>
+  <div class="security-badge">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    Local Only — No Data Leaves This Machine
+  </div>
+</header>
+
+<!-- ═══════════════════════════ MAIN ════════════════════════════ -->
+<main id="app">
+
+  <!-- ─────────────── PHASE: SETUP ─────────────── -->
+  <div id="phase-setup" class="phase active">
+    <div class="setup-wrap">
+
+      <div class="setup-hero">
+        <h1>Scan Your Project</h1>
+        <p>Inspired by <a href="https://wiz.io" target="_blank" rel="noopener noreferrer">Wiz.io</a> — secrets, misconfigs, CVEs, and attack path analysis. Fully offline except optional CVE lookup.</p>
+      </div>
+
+      <!-- Method tabs -->
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="upload" id="tab-upload-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Upload Files
+        </button>
+        <button class="tab" role="tab" data-tab="local" id="tab-local-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          Local Path
+        </button>
+      </div>
+
+      <!-- Upload panel -->
+      <div id="tab-upload" class="tab-panel active">
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop zone for files">
+          <div class="dropzone-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dropzone-title">Drop your project here</div>
+          <div class="dropzone-sub">Accepts a <strong>.zip</strong> of your project or individual source files</div>
+          <div class="dropzone-sub">Max 50 MB — files are deleted immediately after scanning</div>
+          <input type="file" id="file-input" accept=".zip,.py,.js,.ts,.sh,.yaml,.yml,.json,.tf,.env,.html,.go,.rb,.java" multiple>
+        </div>
+        <div id="file-info" class="file-info hidden"></div>
+      </div>
+
+      <!-- Local path panel -->
+      <div id="tab-local" class="tab-panel">
+        <div class="local-path-wrap">
+          <label class="field-label" for="local-path">Project Directory Path</label>
+          <input type="text" id="local-path" class="path-input"
+                 placeholder="~/projects/my-app  or  /path/to/project"
+                 autocomplete="off" spellcheck="false">
+          <div class="path-note">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Scanned directly on this machine — no files are uploaded or transmitted
+          </div>
+        </div>
+      </div>
+
+      <!-- Scanner options -->
+      <div class="options-section">
+        <h3 class="options-title">Scanners</h3>
+        <div class="options-grid">
+          <label class="option-card" title="Finds hardcoded secrets and insecure code patterns">
+            <input type="checkbox" name="run_code" checked>
+            <div class="option-content">
+              <div class="option-name">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                Code
+              </div>
+              <div class="option-desc">Secrets + SAST patterns</div>
+            </div>
+            <span class="option-badge critical">Top Priority</span>
+          </label>
+
+          <label class="option-card" title="Detects Docker, K8s, SSH, Nginx, Terraform misconfigs">
+            <input type="checkbox" name="run_config" checked>
+            <div class="option-content">
+              <div class="option-name">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+                Config
+              </div>
+              <div class="option-desc">Docker · K8s · SSH · Terraform</div>
+            </div>
+          </label>
+
+          <label class="option-card" title="Checks package CVEs via free OSV.dev API — requires internet">
+            <input type="checkbox" name="run_deps" checked>
+            <div class="option-content">
+              <div class="option-name">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+                Dependencies
+              </div>
+              <div class="option-desc">CVE check via OSV.dev</div>
+            </div>
+            <span class="option-badge net">Needs Internet</span>
+          </label>
+
+          <label class="option-card" title="Checks file permissions, SUID/SGID binaries, exposed keys">
+            <input type="checkbox" name="run_fs">
+            <div class="option-content">
+              <div class="option-name">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+                Filesystem
+              </div>
+              <div class="option-desc">Permissions · SUID · Keys</div>
+            </div>
+            <span class="option-badge">Host Only</span>
+          </label>
+        </div>
+
+        <div class="extra-opts">
+          <label class="toggle-label">
+            <input type="checkbox" name="skip_tests">
+            <span>Skip test directories</span>
+          </label>
+        </div>
+      </div>
+
+      <button id="scan-btn" class="btn-start" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Start Scan
+      </button>
+    </div>
+  </div><!-- /phase-setup -->
+
+  <!-- ─────────────── PHASE: SCANNING ─────────────── -->
+  <div id="phase-scanning" class="phase">
+    <div class="scanning-wrap">
+      <div class="scanning-header">
+        <div class="scanning-spinner"></div>
+        <h2 id="scanning-title">Scanning...</h2>
+      </div>
+
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <div id="progress-pct" class="progress-pct">0%</div>
+
+      <div id="terminal" class="terminal" aria-live="polite" aria-label="Scan output">
+        <div class="terminal-line info">Initializing scanners...</div>
+      </div>
+    </div>
+  </div><!-- /phase-scanning -->
+
+  <!-- ─────────────── PHASE: RESULTS ─────────────── -->
+  <div id="phase-results" class="phase">
+
+    <!-- Top stat cards -->
+    <div class="results-header">
+      <div class="results-target" id="results-target"></div>
+      <div class="results-actions">
+        <button class="btn-action" onclick="downloadReport()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          HTML Report
+        </button>
+        <button class="btn-action secondary" onclick="downloadJson()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          JSON
+        </button>
+        <button class="btn-action ghost" onclick="newScan()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          New Scan
+        </button>
+      </div>
+    </div>
+
+    <div class="stat-cards" id="stat-cards"></div>
+    <div class="breakdown-row" id="breakdown-row"></div>
+    <div id="chains-section"></div>
+
+    <!-- Findings -->
+    <div class="card findings-card">
+      <div class="findings-header">
+        <h3 class="card-title">All Findings <span id="findings-count-badge" class="count-badge"></span></h3>
+        <div class="findings-controls">
+          <div class="sev-filters" id="sev-filters">
+            <button class="sev-btn active" data-sev="all">All</button>
+            <button class="sev-btn critical" data-sev="CRITICAL">Critical</button>
+            <button class="sev-btn high" data-sev="HIGH">High</button>
+            <button class="sev-btn medium" data-sev="MEDIUM">Medium</button>
+            <button class="sev-btn low" data-sev="LOW">Low</button>
+          </div>
+          <input type="search" id="findings-search" class="findings-search"
+                 placeholder="Search findings..." aria-label="Search findings">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="findings-table">
+          <thead>
+            <tr>
+              <th style="width:100px">Severity</th>
+              <th>Finding</th>
+              <th style="width:260px">Location</th>
+              <th style="width:100px">Scanner</th>
+            </tr>
+          </thead>
+          <tbody id="findings-tbody"></tbody>
+        </table>
+        <div id="findings-empty" class="findings-empty hidden">No findings match the current filter.</div>
+      </div>
+    </div>
+
+  </div><!-- /phase-results -->
+
+</main>
+
+<!-- ═══════════════════════════ BOOTSTRAP ═══════════════════════════ -->
+<script>
+  // Inject CSRF token from Flask session — inline only for this one var
+  window.__CSRF = '{{ csrf_token }}';
+  window.__SCAN_ID = null;
+</script>
+<script src="/static/js/sg.js"></script>
+</body>
+</html>

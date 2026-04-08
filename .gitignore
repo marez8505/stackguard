@@ -1,14 +1,15 @@
-# StackGuard generated outputs
+# StackGuard generated outputs — never commit these
 stackguard_report.html
 results.json
-*.html
-*.json
+
+# Explicitly allow web app files
+!templates/
+!static/
 
 # Python
 __pycache__/
 *.pyc
 *.pyo
-*.pyd
 .Python
 .venv/
 venv/

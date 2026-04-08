@@ -1,0 +1,5 @@
+# StackGuard Web GUI dependencies
+# Install with: pip install -r requirements_web.txt
+
+flask>=3.0.0
+# That's it — all other scanner modules use Python standard library only
