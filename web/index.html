@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!--
+    SECURITY NOTE (VULN-19): Google Fonts cannot use SRI because the response
+    varies by browser UA. To fully eliminate this risk, self-host the fonts.
+    Risk accepted: CSS injection via fonts has limited impact here.
+  -->
+  <script>
+    /* Inline theme init: prevents flash of wrong theme (FOCT) */
+    (function(){
+      var t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <style>
     /* ── Design tokens ───────────────────────────────────────────────── */
     :root {
@@ -830,11 +842,13 @@
 
             <!-- Security info -->
             <div class="info-box">
-              Your <code style="font-family:var(--font-mono)">package.json</code> is sent over HTTPS, scanned in a temp directory, and immediately discarded. No data is ever written to disk or logs. Rate-limited to 20 scans/minute.
+              Your <code style="font-family:var(--font-mono)">package.json</code> is scanned in a temporary directory and immediately discarded. No data is ever written to disk or app logs. Rate-limited to 20 scans/minute.
               <br /><br />
-              Powered by <a href="https://osv.dev" target="_blank" rel="noopener noreferrer">OSV.dev</a>,
-              <a href="https://registry.npmjs.org" target="_blank" rel="noopener noreferrer">npm registry</a>, and the
-              <a href="https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html" target="_blank" rel="noopener noreferrer">OWASP NPM cheat sheet</a>.
+              <strong style="color:var(--medium)">&#9888; Privacy notice:</strong>
+              When "Registry metadata check" is enabled, package names and versions are sent to
+              <a href="https://registry.npmjs.org" target="_blank" rel="noopener noreferrer">registry.npmjs.org</a> and
+              <a href="https://osv.dev" target="_blank" rel="noopener noreferrer">osv.dev</a> (Google).
+              Disable registry checks to keep all package names on this server only.
             </div>
           </div>
         </div>
@@ -946,8 +960,8 @@ let _activeFilter = 'all';
 (function () {
   const btn = document.querySelector('[data-theme-toggle]');
   const root = document.documentElement;
-  let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  root.setAttribute('data-theme', theme);
+  // Theme was already set by inline script to prevent flash; read current value
+  let theme = root.getAttribute('data-theme') || 'dark';
   updateThemeIcon();
 
   btn && btn.addEventListener('click', () => {
