@@ -277,10 +277,11 @@ function renderBreakdowns(data) {
     const count = (data.severity_counts || {})[sev] || 0;
     const pct = total > 0 ? (count / total * 100) : 0;
     const row = makeEl('div', 'sev-row');
+    // M-9 fix: esc() applied to all interpolated values including class attributes
     row.innerHTML = `
-      <span class="sev-badge ${sev}">${sev}</span>
-      <div class="sev-bar-track"><div class="sev-bar-fill" style="width:${pct}%;background:${SEV_COLORS[sev]}"></div></div>
-      <span class="sev-count" style="color:${SEV_COLORS[sev]}">${count}</span>`;
+      <span class="sev-badge ${esc(sev)}">${esc(sev)}</span>
+      <div class="sev-bar-track"><div class="sev-bar-fill" style="width:${pct}%;background:${SEV_COLORS[sev] || '#999'}"></div></div>
+      <span class="sev-count" style="color:${SEV_COLORS[sev] || '#999'}">${esc(String(count))}</span>`;
     sc.appendChild(row);
   });
   row.appendChild(sc);
@@ -323,11 +324,12 @@ function renderAttackChains(data) {
     sub.textContent = 'Attack chains are co-occurring findings that together form exploitable attack paths — the same concept as Wiz\'s Security Graph "toxic combinations."';
     card.appendChild(sub);
     chains.forEach(ch => {
-      const item = makeEl('div', 'chain-item ' + (ch.severity || 'HIGH'));
+      // M-9 fix: esc() applied to ch.severity in class attribute too
+      const item = makeEl('div', 'chain-item ' + esc(ch.severity || 'HIGH'));
       item.innerHTML = `
         <div class="chain-header">
           <span class="chain-name">${esc(ch.name)}</span>
-          <span class="sev-badge ${ch.severity}">${esc(ch.severity)}</span>
+          <span class="sev-badge ${esc(ch.severity)}">${esc(ch.severity)}</span>
         </div>
         <div class="chain-tactic">${esc(ch.mitre_tactic || '')}</div>
         <div class="chain-desc">${esc(ch.description || '')}</div>
@@ -466,6 +468,21 @@ function downloadJson() {
 /* ════════════════════════════════════════════════════════════════
    NEW SCAN
    ════════════════════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════════════
+   CANCEL SCAN (L-22)
+   ════════════════════════════════════════════════════════════════ */
+async function cancelScan() {
+  if (!state.scanId) return;
+  try {
+    await apiFetch(`/api/cancel/${state.scanId}`, { method: 'POST' });
+    stopPolling();
+    termLog('Cancellation requested — scan will stop shortly.', 'warning');
+    document.getElementById('cancel-btn').disabled = true;
+  } catch (err) {
+    termLog('Failed to request cancellation: ' + err.message, 'error');
+  }
+}
+
 async function newScan() {
   // Clean up server-side session
   if (state.scanId) {
@@ -534,8 +551,11 @@ function setProgress(pct) {
    FETCH WRAPPER (adds CSRF header to all requests)
    ════════════════════════════════════════════════════════════════ */
 function apiFetch(url, options = {}) {
+  // L-15 fix: read CSRF token from <meta> tag, not window.__CSRF global
+  const metaTag = document.querySelector('meta[name="csrf-token"]');
+  const csrfToken = metaTag ? metaTag.getAttribute('content') : '';
   const headers = options.headers ? new Headers(options.headers) : new Headers();
-  headers.set('X-CSRF-Token', window.__CSRF || '');
+  headers.set('X-CSRF-Token', csrfToken);
   return fetch(url, { ...options, headers });
 }
 

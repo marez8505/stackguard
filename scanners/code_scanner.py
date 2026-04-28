@@ -177,7 +177,7 @@ class CodeScanner:
 
     def _scan_directory(self, directory: Path):
         """Recursively walk directory, scanning supported files."""
-        for root, dirs, files in os.walk(directory):
+        for root, dirs, files in os.walk(directory, followlinks=False):  # L-21: never follow symlinks
             # Prune ignored directories in-place (modifies dirs list)
             dirs[:] = [
                 d for d in dirs
@@ -208,6 +208,9 @@ class CodeScanner:
         lang_ext = filepath.suffix.lower()
 
         for line_num, line in enumerate(lines, start=1):
+            # L-19 fix: skip pathologically long lines to prevent ReDoS
+            if len(line) > 1000:
+                continue
             self._check_secrets(line, line_num, str(filepath))
             self._check_code_patterns(line, line_num, str(filepath), lang_ext)
 

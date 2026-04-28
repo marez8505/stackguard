@@ -2,4 +2,6 @@
 # Install with: pip install -r requirements_web.txt
 
 flask>=3.0.0
-# That's it — all other scanner modules use Python standard library only
+flask-limiter>=3.5.0   # H-4: rate limiting (pip install flask-limiter)
+
+# All other scanner modules use Python standard library only

@@ -261,7 +261,7 @@ document.querySelectorAll('th[data-col]').forEach(th => {{
             color = SEVERITY_COLORS.get(sev, "#999")
             rows += f"""
             <div class="sev-row">
-              <span class="sev-badge sev-{sev.lower()}">{sev}</span>
+              <span class="sev-badge sev-{html.escape(sev.lower())}">{html.escape(sev)}</span>
               <div class="bar-track"><div class="bar-fill" style="width:{pct:.0f}%;background:{color}"></div></div>
               <span class="count-big" style="color:{color}">{count}</span>
             </div>"""
@@ -304,7 +304,7 @@ document.querySelectorAll('th[data-col]').forEach(th => {{
             <div class="chain-card {sev}">
               <div style="display:flex; justify-content:space-between; align-items:start">
                 <div class="chain-name">{html.escape(chain['name'])}</div>
-                <span class="sev-badge sev-{sev.lower()}">{sev}</span>
+                <span class="sev-badge sev-{html.escape(sev.lower())}">{html.escape(sev)}</span>
               </div>
               <div class="chain-tactic">{html.escape(chain.get('mitre_tactic',''))}</div>
               <div class="chain-desc">{html.escape(chain['description'])}</div>
@@ -341,7 +341,7 @@ document.querySelectorAll('th[data-col]').forEach(th => {{
 
             rows += f"""
             <tr>
-              <td><span class="sev-badge sev-{sev.lower()}">{sev}</span></td>
+              <td><span class="sev-badge sev-{html.escape(sev.lower())}">{html.escape(sev)}</span></td>
               <td><div class="finding-name">{name}</div>
                   <div style="font-size:11px;color:var(--muted);margin-top:3px">{desc}</div></td>
               <td><div class="filepath">{fpath}</div>

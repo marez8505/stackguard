@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none';">
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none';">
+  <!-- L-15 fix: CSRF token in meta tag, not a global JS variable -->
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <title>StackGuard — Security Scanner</title>
   <link rel="stylesheet" href="/static/css/sg.css">
 </head>
@@ -14,13 +16,13 @@
 <header class="header">
   <div class="header-left">
     <div class="logo">Stack<span>Guard</span></div>
-    <span class="version-tag">v1.1.0</span>
+    <span class="version-tag">v1.2.0</span>
   </div>
   <div class="security-badge">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
     </svg>
-    Local Only — No Data Leaves This Machine
+    Locally Scanned — No Code Leaves This Machine
   </div>
 </header>
 
@@ -103,16 +105,16 @@
             </div>
           </label>
 
-          <label class="option-card" title="Checks package CVEs via free OSV.dev API — requires internet">
+          <label class="option-card" title="Checks package CVEs via OSV.dev — package names sent to Google's API. Disable for fully private scans.">
             <input type="checkbox" name="run_deps" checked>
             <div class="option-content">
               <div class="option-name">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
                 Dependencies
               </div>
-              <div class="option-desc">CVE check via OSV.dev</div>
+              <div class="option-desc">CVE check via OSV.dev*</div>
             </div>
-            <span class="option-badge net">Needs Internet</span>
+            <span class="option-badge net" title="Package names sent to api.osv.dev (Google) for CVE lookup">Sends to OSV.dev</span>
           </label>
 
           <label class="option-card" title="Checks file permissions, SUID/SGID binaries, exposed keys">
@@ -149,6 +151,7 @@
       <div class="scanning-header">
         <div class="scanning-spinner"></div>
         <h2 id="scanning-title">Scanning...</h2>
+        <button id="cancel-btn" class="btn-cancel" onclick="cancelScan()">Cancel Scan</button>
       </div>
 
       <div class="progress-track">
@@ -225,11 +228,7 @@
 </main>
 
 <!-- ═══════════════════════════ BOOTSTRAP ═══════════════════════════ -->
-<script>
-  // Inject CSRF token from Flask session — inline only for this one var
-  window.__CSRF = '{{ csrf_token }}';
-  window.__SCAN_ID = null;
-</script>
+<!-- L-15 fix: CSRF token is in <meta name="csrf-token"> above, not a global JS var -->
 <script src="/static/js/sg.js"></script>
 </body>
 </html>

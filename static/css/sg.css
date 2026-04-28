@@ -176,6 +176,15 @@ button { cursor: pointer; border: none; background: none; }
 .btn-start:not(:disabled):hover { background: var(--accent-h); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,.4); }
 .btn-start:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
 
+.btn-cancel {
+  margin-top: 12px; padding: 6px 18px;
+  background: transparent; color: #ef4444;
+  border: 1px solid #ef4444; border-radius: 6px;
+  font-size: 13px; cursor: pointer; transition: background .15s, color .15s;
+}
+.btn-cancel:hover { background: #ef4444; color: #fff; }
+.btn-cancel:disabled { opacity: .4; cursor: not-allowed; }
+
 /* ── Scanning Phase ────────────────────────────────────────────── */
 .scanning-wrap { max-width: 680px; margin: 0 auto; padding-top: 20px; }
 .scanning-header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }

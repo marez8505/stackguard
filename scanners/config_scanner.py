@@ -109,7 +109,7 @@ class ConfigScanner:
         if self.target_path.is_file():
             self._dispatch_file(self.target_path)
         else:
-            for root, dirs, files in os.walk(self.target_path):
+            for root, dirs, files in os.walk(self.target_path, followlinks=False):  # L-21
                 # Skip .git and node_modules
                 dirs[:] = [d for d in dirs if d not in {".git", "node_modules", "__pycache__", ".venv", "venv"}]
                 for fname in files:
@@ -315,14 +315,17 @@ class ConfigScanner:
             return None
 
     def _is_git_tracked(self, fpath: Path) -> bool:
-        """Check if file is tracked by git (rough heuristic via .git presence)."""
+        """
+        M-11 fix: Heuristic — check whether fpath lives inside a git repo by
+        walking up looking for a .git directory.  This replaces the previous
+        subprocess.run(["git", "ls-files", ...]) call which (a) used a
+        user-controlled cwd derived from uploaded zip contents, and (b) could
+        trigger .git/hooks/ if ever changed to a mutating git command.
+        """
         try:
-            import subprocess
-            result = subprocess.run(
-                ["git", "ls-files", "--error-unmatch", str(fpath)],
-                capture_output=True,
-                cwd=str(fpath.parent),
-            )
-            return result.returncode == 0
+            for parent in [fpath] + list(fpath.parents):
+                if (parent / ".git").is_dir():
+                    return True
+            return False
         except Exception:
             return False

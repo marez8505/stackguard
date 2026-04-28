@@ -201,19 +201,25 @@ class DependencyScanner:
         }
 
         found = []
-        search_paths = (
-            [self.target_path]
-            if self.target_path.is_file()
-            else list(self.target_path.rglob("*"))
-        )
-
         skip_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"}
-        for fpath in search_paths:
-            if any(part in skip_dirs for part in fpath.parts):
-                continue
-            if fpath.name in manifest_map:
-                eco, parser = manifest_map[fpath.name]
-                found.append((fpath, eco, parser))
+
+        if self.target_path.is_file():
+            search_paths = [self.target_path]
+            for fpath in search_paths:
+                if fpath.name in manifest_map:
+                    eco, parser = manifest_map[fpath.name]
+                    found.append((fpath, eco, parser))
+        else:
+            # L-21 fix: use os.walk with followlinks=False instead of Path.rglob()
+            import os  # noqa: PLC0415
+            for root, dirs, files in os.walk(str(self.target_path), followlinks=False):
+                # Prune skipped directories in-place
+                dirs[:] = [d for d in dirs if d not in skip_dirs]
+                for fname in files:
+                    if fname in manifest_map:
+                        fpath = Path(root) / fname
+                        eco, parser = manifest_map[fname]
+                        found.append((fpath, eco, parser))
 
         return found
 
@@ -344,7 +350,13 @@ class DependencyScanner:
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-                results = json.loads(resp.read().decode("utf-8"))
+                # L-23 fix: cap response size to prevent memory exhaustion
+                _MAX_RESPONSE = 10 * 1024 * 1024  # 10 MB
+                raw = resp.read(_MAX_RESPONSE + 1)
+                if len(raw) > _MAX_RESPONSE:
+                    logger.warning("OSV.dev response exceeded 10 MB — skipping.")
+                    return
+                results = json.loads(raw.decode("utf-8"))
 
             for i, result in enumerate(results.get("results", [])):
                 vulns = result.get("vulns", [])
