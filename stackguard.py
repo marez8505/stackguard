@@ -21,6 +21,7 @@ Usage Examples:
   python stackguard.py /app --scan-fs --json-output results.json
   python stackguard.py . --only code
   python stackguard.py . --severity-threshold HIGH
+  python stackguard.py . --skip-npmscan --no-npm-registry  # fully offline npm checks
 
 Exit Codes:
   0  — Clean scan (no critical/high findings)
@@ -103,6 +104,15 @@ def parse_args():
         action="store_true",
         default=False,
         help="Skip npm registry metadata checks (faster, works offline).",
+    )
+    parser.add_argument(
+        "--skip-npmscan",
+        action="store_true",
+        default=False,
+        help=(
+            "Skip npmscan.com enrichment (GitHub maintainer trust scoring, "
+            "typosquat confidence scoring, GHSA advisory detail)."
+        ),
     )
     parser.add_argument(
         "--scan-fs",
@@ -211,7 +221,9 @@ def run_scanners(args) -> list:
     if run_npm:
         print("  [4/5] Running NPM Malware Scanner (supply-chain / malware)...", end=" ", flush=True)
         check_registry = not args.no_npm_registry
-        scanner = NpmMalwareScanner(target, check_registry=check_registry)
+        scanner = NpmMalwareScanner(
+            target, check_registry=check_registry, check_npmscan=not args.skip_npmscan
+        )
         findings = scanner.scan()
         all_findings.extend(findings)
         stats = scanner.stats
