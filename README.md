@@ -55,8 +55,11 @@ Arguments:
   TARGET               Path to scan (file or directory). Default: .
 
 Scanner Control:
-  --only {code,config,deps,fs}   Run only one scanner
+  --only {code,config,deps,fs,npm} Run only one scanner
   --skip-deps                    Skip CVE dependency check (faster, offline)
+  --skip-npm                     Skip NPM malware/supply-chain scanning
+  --no-npm-registry              Skip npm registry metadata checks (offline)
+  --skip-npmscan                 Skip npmscan.com enrichment (trust scoring, GHSA links)
   --scan-fs                      Enable filesystem scanner (off by default)
 
 Output:
@@ -140,6 +143,19 @@ Parses manifest files and queries [OSV.dev](https://osv.dev) (free, no auth):
 | `go.mod` | Go |
 | `Gemfile.lock` | RubyGems |
 
+### NPM Malware & Supply-Chain Scanner
+Goes beyond CVEs to catch malicious/compromised packages that have no CVE filed yet, via `NpmMalwareScanner`:
+
+- **Lifecycle script analysis** — flags `postinstall`/`preinstall` scripts that download files, `eval()`, spawn shells, or write to sensitive paths
+- **Typosquatting** — Levenshtein distance against the top 100 npm packages
+- **Registry metadata red flags** — brand-new packages, missing repo, dependency-confusion candidates (package not found on the public registry)
+- **npmscan.com enrichment** (on by default, `--skip-npmscan` to disable):
+  - **Maintainer trust scoring** — cross-references a package's top GitHub contributor against account age/followers/repo count, catching account-takeover attacks that package-age heuristics alone miss
+  - **Typosquat confidence scoring** — attaches npmscan's popularity score to typosquat findings
+  - **GHSA write-up links** — attaches a `https://npmscan.com/vulnerability/<id>` deep link to CVE findings that have a GitHub Security Advisory
+
+Run it standalone via `./scripts/npm-scan.sh <project-dir>` for a combined `npm audit` + StackGuard report (see `--help` for `--advisories` and `--no-npmscan`).
+
 ### Filesystem Scanner — Host Posture
 Checks local filesystem for:
 - World-writable files
@@ -157,6 +173,33 @@ Example chains detected:
 
 ---
 
+## Integrations
+
+### npmscan.com (BlockHacks.io)
+StackGuard's `NpmMalwareScanner` calls the free, keyless [npmscan.com](https://npmscan.com) REST API (`scanners/npmscan_client.py`) for signals that neither OSV.dev nor the npm registry expose on their own — GitHub maintainer trust data and curated advisory write-ups. It's best-effort enrichment: every call degrades silently to "no finding" if npmscan.com is unreachable, so a scan never fails or blocks on it. Disable it entirely with `--skip-npmscan` for a fully offline run.
+
+### npmscan MCP server (for AI-assisted triage)
+Separately from StackGuard's own scan pipeline, npmscan.com also runs a public [MCP](https://modelcontextprotocol.io) server for interactive package investigation from an AI coding assistant (Claude Code, Claude Desktop, Cursor, etc.) — useful for digging into a specific finding StackGuard surfaced. No API key required:
+
+```bash
+claude mcp add --transport http npmscan https://npmscan.com/api/mcp
+```
+
+or in `.mcp.json` / `~/.claude.json`:
+
+```json
+{
+  "mcpServers": {
+    "npmscan": {
+      "type": "http",
+      "url": "https://npmscan.com/api/mcp"
+    }
+  }
+}
+```
+
+---
+
 ## Architecture
 
 ```
@@ -167,6 +210,8 @@ stackguard/
 │   ├── code_scanner.py        # Wiz Code: secrets + insecure patterns
 │   ├── config_scanner.py      # Wiz Cloud: CSPM / misconfigurations
 │   ├── dependency_scanner.py  # SCA: CVE checking via OSV.dev API
+│   ├── npm_malware_scanner.py # NPM: malware/typosquat/trust scoring
+│   ├── npmscan_client.py      # npmscan.com API client (trust + GHSA)
 │   └── filesystem_scanner.py  # Wiz Defend: host security posture
 │
 ├── rules/

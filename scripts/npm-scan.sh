@@ -5,8 +5,9 @@
 #  Wraps multiple security tools to audit an npm project for:
 #    • Known CVEs         (npm audit + OSV.dev)
 #    • Malware patterns   (StackGuard NpmMalwareScanner)
-#    • Typosquatting      (StackGuard NpmMalwareScanner)
+#    • Typosquatting      (StackGuard NpmMalwareScanner + npmscan.com scoring)
 #    • Supply chain risks (registry metadata checks)
+#    • Maintainer trust   (npmscan.com GitHub account/contributor signals)
 #    • Community scanner  (@araptus/npm-security-scanner, optional)
 #
 #  Usage:
@@ -17,6 +18,8 @@
 #    -j, --json          Save JSON report to npm_scan_report.json
 #    --no-audit          Skip 'npm audit' (useful if npm is not installed)
 #    --no-registry       Skip npm registry metadata checks (faster, offline)
+#    --no-npmscan        Skip npmscan.com enrichment (trust scoring, GHSA links)
+#    --advisories        Show latest CRITICAL/HIGH npm advisories from npmscan.com
 #    --community         Also run @araptus/npm-security-scanner via npx
 #    --severity LEVEL    Minimum severity to display: CRITICAL|HIGH|MEDIUM|LOW
 #                        Default: LOW (show all)
@@ -25,13 +28,15 @@
 #    ./scripts/npm-scan.sh .
 #    ./scripts/npm-scan.sh ~/myapp --severity HIGH -j
 #    ./scripts/npm-scan.sh . --community --no-registry
+#    ./scripts/npm-scan.sh . --advisories --no-npmscan
 #
 #  References:
 #    OWASP NPM Security Cheat Sheet:
 #      https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html
-#    Socket Security:           https://socket.dev
-#    @araptus/npm-security-scanner: https://araptus.com/software/npm-security-scanner
-#    OSV.dev:                   https://osv.dev
+#    npmscan.com (BlockHacks.io):    https://npmscan.com  — malware/trust API + MCP server
+#    Socket Security:                https://socket.dev
+#    @araptus/npm-security-scanner:  https://araptus.com/software/npm-security-scanner
+#    OSV.dev:                        https://osv.dev
 # =============================================================================
 
 set -euo pipefail
@@ -44,6 +49,8 @@ CYAN='\033[0;36m'; BOLD='\033[1m'; RESET='\033[0m'
 PROJECT_DIR="."
 RUN_AUDIT=true
 RUN_REGISTRY=true
+RUN_NPMSCAN=true
+SHOW_ADVISORIES=false
 RUN_COMMUNITY=false
 SAVE_JSON=false
 SEVERITY="LOW"
@@ -64,6 +71,8 @@ while [[ $# -gt 0 ]]; do
     -j|--json)        SAVE_JSON=true ; shift ;;
     --no-audit)       RUN_AUDIT=false ; shift ;;
     --no-registry)    RUN_REGISTRY=false ; shift ;;
+    --no-npmscan)     RUN_NPMSCAN=false ; shift ;;
+    --advisories)     SHOW_ADVISORIES=true ; shift ;;
     --community)      RUN_COMMUNITY=true ; shift ;;
     --severity)       SEVERITY="${2^^}" ; shift 2 ;;
     -*)               echo "Unknown option: $1" >&2 ; exit 1 ;;
@@ -165,9 +174,12 @@ else
   REGISTRY_FLAG="--check-registry"
   $RUN_REGISTRY || REGISTRY_FLAG="--no-registry"
 
+  NPMSCAN_FLAG="--check-npmscan"
+  $RUN_NPMSCAN || NPMSCAN_FLAG="--no-npmscan"
+
   SG_JSON_FILE="/tmp/npm_malware_scan.json"
 
-  "$PYTHON_EXEC" - "$PROJECT_DIR" "$REGISTRY_FLAG" "$SG_JSON_FILE" <<'PYEOF'
+  "$PYTHON_EXEC" - "$PROJECT_DIR" "$REGISTRY_FLAG" "$SG_JSON_FILE" "$NPMSCAN_FLAG" <<'PYEOF'
 import sys
 import json
 from pathlib import Path
@@ -178,6 +190,7 @@ sys.path.insert(0, str(Path(sys.argv[0]).parent if Path(sys.argv[0]).exists() el
 target = sys.argv[1]
 use_registry = (sys.argv[2] == "--check-registry")
 out_file = sys.argv[3]
+use_npmscan = (sys.argv[4] == "--check-npmscan")
 
 # Try to import from installed location or relative path
 import importlib.util, os
@@ -211,7 +224,7 @@ if not root:
 sys.path.insert(0, root)
 from scanners.npm_malware_scanner import NpmMalwareScanner
 
-scanner = NpmMalwareScanner(target, check_registry=use_registry)
+scanner = NpmMalwareScanner(target, check_registry=use_registry, check_npmscan=use_npmscan)
 findings = scanner.scan()
 stats = scanner.stats
 
@@ -239,6 +252,8 @@ else:
         print(f"  {colour}[{label}]{reset} {f.name}")
         print(f"         {f.description[:120]}")
         print(f"         Fix: {f.remediation[:100]}")
+        if getattr(f, "npmscan_url", None):
+            print(f"         Write-up: {f.npmscan_url}")
         print()
 PYEOF
 
@@ -264,6 +279,38 @@ except:
 fi
 
 echo ""
+
+# ── Optional: Latest npm Advisories feed (npmscan.com) ────────────────────────
+if $SHOW_ADVISORIES; then
+  echo -e "${BOLD}Latest npm Advisories${RESET} — via npmscan.com (curated GitHub Security Advisories)..."
+  if [[ -n "$PYTHON_EXEC" ]]; then
+    "$PYTHON_EXEC" - <<'PYEOF'
+import json
+import urllib.request
+import urllib.error
+
+try:
+    req = urllib.request.Request(
+        "https://npmscan.com/api/advisories/latest?severity=critical&page=1",
+        headers={"Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read(2 * 1024 * 1024).decode("utf-8", errors="ignore"))
+    advisories = data.get("advisories", []) if isinstance(data, dict) else []
+    if not advisories:
+        print("  No critical advisories returned.")
+    for adv in advisories[:5]:
+        pkgs = ", ".join(p.get("name", "?") for p in adv.get("packages", [])[:3])
+        print(f"  \033[0;31m[{adv.get('severity','?').upper()}]\033[0m {adv.get('summary','')[:100]}")
+        print(f"         Package(s): {pkgs}  |  https://npmscan.com/vulnerability/{adv.get('id','')}")
+except (urllib.error.URLError, TimeoutError):
+    print("  \033[0;33m⚠  npmscan.com unreachable — skipping advisories feed.\033[0m")
+except Exception as e:
+    print(f"  \033[0;33m⚠  Could not fetch advisories: {e}\033[0m")
+PYEOF
+  fi
+  echo ""
+fi
 
 # ── Step 3: Community Scanner (@araptus/npm-security-scanner) ─────────────────
 if $RUN_COMMUNITY; then
@@ -351,11 +398,11 @@ fi
 
 echo ""
 echo -e "${BOLD}Remediation references:${RESET}"
-echo -e "  npm audit fix          — auto-fix known CVEs"
+echo -e "  npm audit fix                 — auto-fix known CVEs"
 echo -e "  npm install --ignore-scripts  — disable lifecycle scripts on install"
-echo -e "  https://socket.dev     — advanced supply-chain protection"
-echo -e "  https://npmscan.com    — paste package.json for instant analysis"
-echo -e "  https://osv.dev        — open source vulnerability database"
+echo -e "  https://npmscan.com           — trust scoring + advisories used above (--no-npmscan to disable)"
+echo -e "  https://socket.dev            — advanced supply-chain protection"
+echo -e "  https://osv.dev               — open source vulnerability database"
 echo ""
 
 exit $EXIT_CODE

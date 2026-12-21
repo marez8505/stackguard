@@ -338,6 +338,13 @@ document.querySelectorAll('th[data-col]').forEach(th => {{
             cwe = html.escape(f.get("cwe", ""))
             scanner = f.get("scanner", "")
             lc = html.escape(str(f.get("line_content", ""))[:80])
+            npmscan_url = f.get("npmscan_url", "")
+            npmscan_link = (
+                f'<div style="font-size:11px;margin-top:4px">'
+                f'<a href="{html.escape(npmscan_url)}" target="_blank" rel="noopener noreferrer">'
+                f'npmscan write-up &rarr;</a></div>'
+                if npmscan_url else ""
+            )
 
             rows += f"""
             <tr>
@@ -348,7 +355,7 @@ document.querySelectorAll('th[data-col]').forEach(th => {{
                   {'<div style="font-size:11px;color:var(--muted)">' + f'L{line}' + '</div>' if line else ''}
                   {'<div style="font-family:monospace;font-size:10px;color:#475569;margin-top:3px">' + lc + '</div>' if lc else ''}
               </td>
-              <td><div class="remediation">{rem}</div></td>
+              <td><div class="remediation">{rem}</div>{npmscan_link}</td>
               <td><div class="cwe">{cwe}</div></td>
               <td><span class="scanner-tag">{html.escape(scanner)}</span></td>
             </tr>"""
