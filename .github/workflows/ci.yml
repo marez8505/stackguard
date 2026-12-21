@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Byte-compile all modules
+        run: python -m compileall -q .
+
+      - name: Smoke scan against sample_targets
+        # sample_targets/ is intentionally vulnerable, so exit code 1 (findings
+        # reported) is the expected result. Any other non-zero code is a real failure.
+        run: |
+          set +e
+          python stackguard.py sample_targets/ --no-banner --output report.html
+          code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+            echo "stackguard exited with unexpected code $code"
+            exit "$code"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-report
+          path: report.html
+          if-no-files-found: ignore
